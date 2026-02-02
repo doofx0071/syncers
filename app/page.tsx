@@ -1,65 +1,137 @@
-import Image from "next/image";
+"use client"
 
-export default function Home() {
+import { Suspense, useEffect } from "react"
+import { useSearchParams } from "next/navigation"
+import { ConnectionPanel } from "@/components/ConnectionPanel"
+import { PeerList } from "@/components/PeerList"
+import { FileTransfer } from "@/components/FileTransfer"
+import { useWebRTC } from "@/hooks/use-webrtc"
+import { useStore } from "@/lib/store"
+import Image from 'next/image'
+import { Moon, Sun, Shield } from "lucide-react"
+import { SyncersLogo } from "@/components/SyncersLogo"
+import { Button } from "@/components/ui/button"
+
+function SyncersApp({ roomId: pathRoomId }: { roomId?: string }) {
+  const searchParams = useSearchParams()
+  const { connectToPeer } = useWebRTC()
+  const status = useStore((state) => state.connectionStatus)
+
+  useEffect(() => {
+    const peerId = pathRoomId || searchParams.get('peer')
+    if (peerId && status === 'connected') {
+      const timer = setTimeout(() => {
+        connectToPeer(peerId)
+      }, 1000)
+      return () => clearTimeout(timer)
+    }
+  }, [pathRoomId, searchParams, status, connectToPeer])
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="min-h-screen bg-background">
+      {/* Header - Top Right */}
+      <header className="fixed top-0 right-0 p-4 z-50">
+        <ThemeToggle />
+      </header>
+
+      {/* Main Content - Centered */}
+      <main className="max-w-[1000px] mx-auto px-4 py-8 pt-20">
+
+        {/* Hero Header */}
+        <div className="mb-10 text-center md:text-left">
+          <div className="flex flex-col md:flex-row items-center md:items-start gap-6">
+            <div className="shrink-0">
+              <Image
+                src="/syncers.png"
+                alt="Syncers Logo"
+                width={88}
+                height={88}
+                className="w-[88px] h-[88px] drop-shadow-xl"
+              />
+            </div>
+            <div>
+              <h1 className="font-heading text-5xl tracking-tight font-bold">Syncers</h1>
+              <p className="text-xl text-muted-foreground mt-2 font-medium">
+                Real-time file sharing across devices
+              </p>
+            </div>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        {/* Connection Panel */}
+        <ConnectionPanel />
+
+        {/* Users & Files - Stacked */}
+        <div className="mt-6 space-y-4">
+          <PeerList />
+          <FileTransfer />
         </div>
+
+        {/* Footer */}
+        <footer className="text-center py-8 mt-8">
+          <div className="inline-flex items-center gap-3 px-5 py-3 rounded-lg bg-secondary/30 border border-border/30">
+            <Shield className="w-5 h-5 text-success shrink-0" />
+            <p className="text-sm text-muted-foreground m-0">
+              This platform uses end-to-end encryption to ensure your data is protected from unauthorized access.
+            </p>
+          </div>
+        </footer>
       </main>
     </div>
-  );
+  )
+}
+
+function ThemeToggle() {
+  const toggleTheme = () => {
+    document.documentElement.classList.toggle('dark')
+    const isDark = document.documentElement.classList.contains('dark')
+    localStorage.setItem('theme', isDark ? 'dark' : 'light')
+  }
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem('theme')
+    if (savedTheme === 'light') {
+      document.documentElement.classList.remove('dark')
+    } else {
+      document.documentElement.classList.add('dark')
+    }
+  }, [])
+
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      onClick={toggleTheme}
+      className="gap-2"
+    >
+      <Sun className="w-4 h-4 hidden dark:block" />
+      <Moon className="w-4 h-4 dark:hidden" />
+      <span className="text-sm">
+        <span className="dark:hidden">Dark</span>
+        <span className="hidden dark:inline">Light</span>
+      </span>
+    </Button>
+  )
+}
+
+function LoadingScreen() {
+  return (
+    <div className="min-h-screen bg-background flex items-center justify-center">
+      <div className="text-center space-y-4">
+        <div className="w-16 h-16 mx-auto border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
+        <p className="text-muted-foreground">Loading...</p>
+      </div>
+    </div>
+  )
+}
+
+export default function Page({ params: paramsProp }: { params?: { roomId?: string } }) {
+  // Use a local variable to store the roomId if it exists
+  const roomId = paramsProp?.roomId;
+
+  return (
+    <Suspense fallback={<LoadingScreen />}>
+      <SyncersApp roomId={roomId} />
+    </Suspense>
+  )
 }
